@@ -1,6 +1,12 @@
+const mongoose = require("mongoose");
 const Order = require("../models/Order");
-const Product = require("../models/Product");
 const User = require("../models/User");
+const {
+  createQuote,
+  getPromotionIdentityKeys,
+  normalizeEmail,
+  normalizePhone,
+} = require("../utils/promotionService");
 
 /* =========================================================
    EMAIL VIA BREVO HTTP API
@@ -68,6 +74,10 @@ const buildOrderEmailHtml = (order, customerName) => {
     .join("");
 
   const addr = order.shippingAddress || {};
+  const discountAmount = Number(order.discountAmount) || 0;
+  const subtotalPrice =
+    Number(order.subtotalPrice) ||
+    Number(order.totalPrice || 0) + discountAmount;
 
   return `
     <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;color:#1a1a1a;">
@@ -90,6 +100,18 @@ const buildOrderEmailHtml = (order, customerName) => {
           ${rows}
         </tbody>
         <tfoot>
+          <tr>
+            <td colspan="2" style="padding:12px;text-align:right;">Subtotal</td>
+            <td style="padding:12px;text-align:right;">${formatCurrency(subtotalPrice)}</td>
+          </tr>
+          ${
+            discountAmount > 0
+              ? `<tr>
+                  <td colspan="2" style="padding:12px;text-align:right;">Promotion savings</td>
+                  <td style="padding:12px;text-align:right;">-${formatCurrency(discountAmount)}</td>
+                </tr>`
+              : ""
+          }
           <tr>
             <td colspan="2" style="padding:12px;text-align:right;font-weight:bold;">Total</td>
             <td style="padding:12px;text-align:right;font-weight:bold;">${formatCurrency(order.totalPrice)}</td>
@@ -146,7 +168,12 @@ exports.createOrder = async (req, res) => {
   let stockChanges = [];
 
   try {
-    const { products, shippingAddress, paymentMethod = "COD" } = req.body;
+    const {
+      products,
+      shippingAddress,
+      paymentMethod = "COD",
+      couponCode,
+    } = req.body;
 
     if (!Array.isArray(products) || products.length === 0) {
       return res.status(400).json({ success: false, message: "Cart is empty" });
@@ -167,46 +194,72 @@ exports.createOrder = async (req, res) => {
       }
     }
 
-    let totalPrice = 0;
+    const phone = String(shippingAddress.phone).trim();
+    const normalizedPhone = normalizePhone(phone);
+
+    const customer = await User.findById(req.user.id).select("name email");
+    if (!customer || !normalizeEmail(customer.email)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid account email is required to place an order",
+      });
+    }
+
+    const quote = await createQuote({
+      items: products,
+      email: customer.email,
+      phone: normalizedPhone,
+      couponCode,
+    });
+    if (quote.appliedPromotion) {
+      if (!normalizedPhone) {
+        return res.status(400).json({
+          success: false,
+          message: "Enter a valid 10-digit phone number to redeem this offer",
+        });
+      }
+      await Order.init();
+    }
     const orderItems = [];
 
-    for (const item of products) {
-      if (!item?.productId) {
-        return res.status(400).json({ success: false, message: "Invalid product in cart" });
-      }
-
-      const quantity = Number(item.quantity);
-      if (!Number.isInteger(quantity) || quantity <= 0) {
-        return res.status(400).json({ success: false, message: "Invalid product quantity" });
-      }
-
-      const product = await Product.findById(item.productId);
-      if (!product) {
-        return res.status(404).json({ success: false, message: "Product not found" });
-      }
-
+    for (const { product, quantity, price } of quote.lines) {
       if (Number(product.stock || 0) < quantity) {
-        return res.status(400).json({ success: false, message: `Insufficient stock for ${product.name}` });
+        const error = new Error(`Insufficient stock for ${product.name}`);
+        error.statusCode = 400;
+        throw error;
       }
 
       stockChanges.push({ product, quantity });
-
       product.stock -= quantity;
       await product.save();
-
-      const price = Number(product.price || 0);
       orderItems.push({ productId: product._id, name: product.name, price, quantity });
-
-      totalPrice += price * quantity;
     }
 
-    const order = await Order.create({
+    const order = new Order({
+      _id: new mongoose.Types.ObjectId(),
       userId: req.user.id,
       products: orderItems,
-      totalPrice,
+      subtotalPrice: quote.subtotal,
+      discountAmount: quote.discountAmount,
+      totalPrice: quote.totalPrice,
+      promotion: quote.appliedPromotion
+        ? {
+            promotionId: quote.appliedPromotion.id,
+            title: quote.appliedPromotion.title,
+            code: quote.appliedPromotion.code,
+            mode: quote.appliedPromotion.mode,
+            discountType: quote.appliedPromotion.discountType,
+            value: quote.appliedPromotion.value,
+            discountAmount: quote.appliedPromotion.discountAmount,
+            ...getPromotionIdentityKeys({
+              email: customer.email,
+              phone: normalizedPhone,
+            }),
+          }
+        : undefined,
       shippingAddress: {
         fullName: String(shippingAddress.fullName).trim(),
-        phone: String(shippingAddress.phone).trim(),
+        phone,
         address: String(shippingAddress.address).trim(),
         city: String(shippingAddress.city).trim(),
         state: String(shippingAddress.state).trim(),
@@ -216,7 +269,7 @@ exports.createOrder = async (req, res) => {
       paymentStatus: "Pending",
     });
 
-    const customer = await User.findById(req.user.id).select("name email");
+    await order.save();
 
     void sendOrderConfirmationEmail(order, customer).catch((error) => {
       console.error(`[ORDER-EMAIL] UNHANDLED ERROR for order ${order._id}:`, error?.message || error);
@@ -232,6 +285,12 @@ exports.createOrder = async (req, res) => {
   } catch (error) {
     console.error("ORDER ERROR:", error);
 
+    if (error.code === 11000) {
+      error.statusCode = 409;
+      error.message =
+        "This offer has already been used with this email or phone number";
+    }
+
     if (stockChanges.length > 0) {
       for (const change of stockChanges) {
         try {
@@ -243,10 +302,9 @@ exports.createOrder = async (req, res) => {
       }
     }
 
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
-      message: "Unable to place order",
-      error: error.message,
+      message: error.message || "Unable to place order",
     });
   }
 };

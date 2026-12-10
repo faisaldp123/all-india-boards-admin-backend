@@ -25,6 +25,31 @@ const orderSchema = new mongoose.Schema(
       required: true,
     },
 
+    subtotalPrice: {
+      type: Number,
+      default: 0,
+    },
+
+    discountAmount: {
+      type: Number,
+      default: 0,
+    },
+
+    promotion: {
+      promotionId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Promotion",
+      },
+      title: String,
+      code: String,
+      mode: String,
+      discountType: String,
+      value: Number,
+      discountAmount: Number,
+      emailKey: String,
+      phoneKey: String,
+    },
+
     shippingAddress: {
       fullName: String,
       phone: String,
@@ -90,6 +115,15 @@ const orderSchema = new mongoose.Schema(
   {
     timestamps: true,
   }
+);
+
+orderSchema.index(
+  { "promotion.promotionId": 1, "promotion.emailKey": 1 },
+  { unique: true, sparse: true }
+);
+orderSchema.index(
+  { "promotion.promotionId": 1, "promotion.phoneKey": 1 },
+  { unique: true, sparse: true }
 );
 
 // IMPORTANT
