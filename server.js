@@ -46,5 +46,6 @@ app.use("/api/recently-viewed", require("./routes/recentlyViewedRoutes"));
 app.use("/api/payment", paymentRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/home-content", require("./routes/homeContentRoutes"));
+app.use("/api/promotions", require("./routes/promotionRoutes"));
 
 app.listen(5000, () => console.log("Server running on port 5000"));
