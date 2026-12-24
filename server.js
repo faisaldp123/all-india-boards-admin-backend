@@ -6,11 +6,17 @@ const paymentRoutes = require("./routes/paymentRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 
 const app = express();
-const mongoUri = process.env.MONGO_URI;
+const mongoUri = (process.env.MONGO_URI || "").trim();
 const port = Number(process.env.PORT || 5000);
 
 if (!mongoUri) {
   throw new Error("MONGO_URI is required");
+}
+
+if (!/^mongodb(?:\+srv)?:\/\//.test(mongoUri)) {
+  throw new Error(
+    "Invalid MONGO_URI: use a full MongoDB connection string starting with mongodb+srv:// or mongodb://. In Render, enter only the URI value, without MONGO_URI= or surrounding quotes."
+  );
 }
 
 if (!process.env.JWT_SECRET) {
