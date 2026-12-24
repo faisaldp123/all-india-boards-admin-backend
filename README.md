@@ -11,6 +11,11 @@ On Render, open the backend Web Service's **Environment** settings and add:
 - `MONGO_URI`: the MongoDB connection string for your database.
 - `JWT_SECRET`: a long, random secret used to sign and verify tokens.
 
+For `MONGO_URI`, use the complete connection string copied from MongoDB Atlas,
+for example `mongodb+srv://dbUser:yourPassword@cluster.example.mongodb.net/yourDatabase?retryWrites=true&w=majority`.
+In Render, set the variable name to `MONGO_URI` and paste only the connection
+string as its value. Do not include `MONGO_URI=` or wrap the value in quotes.
+
 Generate a JWT secret locally with:
 
 ```sh
