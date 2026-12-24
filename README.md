@@ -1,1 +1,27 @@
 # all-india-boards-admin-backend
+
+## Environment variables
+
+For local development, copy `.env.example` to `.env` and replace the MongoDB
+connection string and JWT secret with your own values. Keep `.env` private; it
+is ignored by Git.
+
+On Render, open the backend Web Service's **Environment** settings and add:
+
+- `MONGO_URI`: the MongoDB connection string for your database.
+- `JWT_SECRET`: a long, random secret used to sign and verify tokens.
+
+Generate a JWT secret locally with:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(64).toString('hex'))"
+```
+
+Render provides `PORT` automatically. The server uses that value and defaults
+to `5000` for local development, so do not commit a production port in `.env`
+or hardcode one in Render. Save the environment changes and redeploy/restart
+the service.
+
+The `.env` file is only local configuration; MongoDB stores the application
+data. The backend connects to the database specified by `MONGO_URI`, whether
+that value comes from local `.env` or Render's Environment settings.
