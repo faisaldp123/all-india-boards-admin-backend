@@ -6,6 +6,20 @@ const paymentRoutes = require("./routes/paymentRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 
 const app = express();
+const mongoUri = process.env.MONGO_URI;
+const port = Number(process.env.PORT || 5000);
+
+if (!mongoUri) {
+  throw new Error("MONGO_URI is required");
+}
+
+if (!process.env.JWT_SECRET) {
+  throw new Error("JWT_SECRET is required");
+}
+
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("PORT must be a valid port number");
+}
 
 app.use(express.json());
 
@@ -29,11 +43,6 @@ app.use(
   })
 );
 
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => console.log("MongoDB Connected"))
-  .catch((err) => console.log(err));
-
 app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api/categories", require("./routes/categoryRoutes"));
 app.use("/api/brands", require("./routes/brandRoutes"));
@@ -48,4 +57,15 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/home-content", require("./routes/homeContentRoutes"));
 app.use("/api/promotions", require("./routes/promotionRoutes"));
 
-app.listen(5000, () => console.log("Server running on port 5000"));
+async function startServer() {
+  await mongoose.connect(mongoUri);
+  console.log("MongoDB Connected");
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`Server running on port ${port}`);
+  });
+}
+
+startServer().catch((error) => {
+  console.error("Server startup failed:", error);
+  process.exit(1);
+});
