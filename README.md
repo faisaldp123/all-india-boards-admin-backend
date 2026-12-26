@@ -10,6 +10,8 @@ On Render, open the backend Web Service's **Environment** settings and add:
 
 - `MONGO_URI`: the MongoDB connection string for your database.
 - `JWT_SECRET`: a long, random secret used to sign and verify tokens.
+- `RAZORPAY_KEY_ID`: your Razorpay test or live key ID.
+- `RAZORPAY_KEY_SECRET`: the matching Razorpay test or live key secret.
 
 For `MONGO_URI`, use the complete connection string copied from MongoDB Atlas,
 for example `mongodb+srv://dbUser:yourPassword@cluster.example.mongodb.net/yourDatabase?retryWrites=true&w=majority`.
@@ -26,6 +28,11 @@ Render provides `PORT` automatically. The server uses that value and defaults
 to `5000` for local development, so do not commit a production port in `.env`
 or hardcode one in Render. Save the environment changes and redeploy/restart
 the service.
+
+Use the matching Razorpay key ID and secret from the same Razorpay mode. Keep
+the secret only in the backend environment; it must not be added to the
+storefront or exposed with a `NEXT_PUBLIC_` prefix. Save the environment
+changes and redeploy/restart the backend service.
 
 The `.env` file is only local configuration; MongoDB stores the application
 data. The backend connects to the database specified by `MONGO_URI`, whether
