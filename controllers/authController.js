@@ -3,16 +3,9 @@ const Admin = require("../models/Admin");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
-const nodemailer = require("nodemailer");
+const { sendViaBrevo } = require("../utils/emailService");
 
 const resetAccount = (type) => type === "admin" ? Admin : User;
-
-const mailTransport = () => nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: Number(process.env.SMTP_PORT || 587),
-  secure: Number(process.env.SMTP_PORT) === 465,
-  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-});
 
 exports.requestPasswordReset = async (req, res) => {
   try {
@@ -24,7 +17,7 @@ exports.requestPasswordReset = async (req, res) => {
     const account = await Account.findOne({ email });
     // Keep the response identical so this route cannot be used to discover accounts.
     if (!account) return res.json({ message: "If an account exists, a reset link has been sent." });
-    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    if (!process.env.BREVO_API_KEY) {
       return res.status(503).json({ message: "Password reset email is not configured yet." });
     }
 
@@ -34,11 +27,10 @@ exports.requestPasswordReset = async (req, res) => {
     await account.save();
 
     const appUrl = accountType === "admin"
-      ? (process.env.ADMIN_APP_URL || "http://localhost:3000")
+      ? (process.env.ADMIN_APP_URL || "https://all-india-boards-admin-panel.onrender.com")
       : (process.env.USER_APP_URL || "http://localhost:3001");
     const resetUrl = `${appUrl}/reset-password?token=${rawToken}&type=${accountType}`;
-    await mailTransport().sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    await sendViaBrevo({
       to: account.email,
       subject: "Reset your password",
       text: `Reset your password using this link (valid for 15 minutes): ${resetUrl}`,

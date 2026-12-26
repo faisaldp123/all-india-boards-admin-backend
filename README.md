@@ -12,6 +12,9 @@ On Render, open the backend Web Service's **Environment** settings and add:
 - `JWT_SECRET`: a long, random secret used to sign and verify tokens.
 - `RAZORPAY_KEY_ID`: your Razorpay test or live key ID.
 - `RAZORPAY_KEY_SECRET`: the matching Razorpay test or live key secret.
+- `BREVO_API_KEY`: the API key used to send order and password-reset emails.
+- `SMTP_FROM`: a sender address verified in Brevo.
+- `ADMIN_APP_URL`: the public URL of the deployed admin panel.
 
 For `MONGO_URI`, use the complete connection string copied from MongoDB Atlas,
 for example `mongodb+srv://dbUser:yourPassword@cluster.example.mongodb.net/yourDatabase?retryWrites=true&w=majority`.
@@ -33,6 +36,18 @@ Use the matching Razorpay key ID and secret from the same Razorpay mode. Keep
 the secret only in the backend environment; it must not be added to the
 storefront or exposed with a `NEXT_PUBLIC_` prefix. Save the environment
 changes and redeploy/restart the backend service.
+
+To create the first admin using the MongoDB URI in the backend `.env`, set
+`ADMIN_EMAIL` in PowerShell and run the one-time setup script:
+
+```powershell
+$env:ADMIN_EMAIL = "admin@example.com"
+node .\createAdmin.js
+Remove-Item Env:ADMIN_EMAIL
+```
+
+The script generates a strong temporary password and prints it only after
+success. Store it securely. It will not overwrite an existing admin account.
 
 The `.env` file is only local configuration; MongoDB stores the application
 data. The backend connects to the database specified by `MONGO_URI`, whether
