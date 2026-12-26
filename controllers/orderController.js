@@ -271,9 +271,11 @@ exports.createOrder = async (req, res) => {
 
     await order.save();
 
-    void sendOrderConfirmationEmail(order, customer).catch((error) => {
-      console.error(`[ORDER-EMAIL] UNHANDLED ERROR for order ${order._id}:`, error?.message || error);
-    });
+    if (paymentMethod === "COD") {
+      void sendOrderConfirmationEmail(order, customer).catch((error) => {
+        console.error(`[ORDER-EMAIL] UNHANDLED ERROR for order ${order._id}:`, error?.message || error);
+      });
+    }
 
     return res.status(201).json({
       success: true,
@@ -444,3 +446,5 @@ exports.getSingleOrder = async (req, res) => {
     return res.status(500).json({ success: false, message: "Unable to fetch order", error: error.message });
   }
 };
+
+exports.sendOrderConfirmationEmail = sendOrderConfirmationEmail;

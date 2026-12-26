@@ -7,7 +7,7 @@ const Admin = require("./models/Admin");
 mongoose.connect(process.env.MONGO_URI);
 
 async function createAdmin() {
-  const hashedPassword = await bcrypt.hash("86468646", 10);
+  const hashedPassword = await bcrypt.hash("87654321", 10);
 
   await Admin.create({
     email: "faisal.dpathshala@gmail.com",
