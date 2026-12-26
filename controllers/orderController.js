@@ -7,51 +7,7 @@ const {
   normalizeEmail,
   normalizePhone,
 } = require("../utils/promotionService");
-
-/* =========================================================
-   EMAIL VIA BREVO HTTP API
-   Switched away from raw SMTP entirely. GoDaddy's SMTP relay
-   (smtpout.secureserver.net) was reliably timing out on
-   outbound connections from Render (network-level block, not
-   a code issue - confirmed by testing every port/config).
-   Brevo's API sends over plain HTTPS (port 443), which sidesteps
-   that whole class of problem.
-   Requires env vars: BREVO_API_KEY, SMTP_FROM (the verified
-   sender address, e.g. support@allindiaboards.com)
-========================================================= */
-
-const sendViaBrevo = async ({ to, toName, subject, html, text }) => {
-  const apiKey = process.env.BREVO_API_KEY;
-  const fromEmail = process.env.SMTP_FROM || "support@allindiaboards.com";
-
-  if (!apiKey) {
-    console.warn("[ORDER-EMAIL] SKIPPED: BREVO_API_KEY not configured");
-    return;
-  }
-
-  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST",
-    headers: {
-      "api-key": apiKey,
-      "Content-Type": "application/json",
-      "Accept": "application/json",
-    },
-    body: JSON.stringify({
-      sender: { name: "All India Boards Support", email: fromEmail },
-      to: [{ email: to, name: toName || undefined }],
-      subject,
-      htmlContent: html,
-      textContent: text,
-    }),
-  });
-
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`Brevo API error ${res.status}: ${body}`);
-  }
-
-  return res.json();
-};
+const { sendViaBrevo } = require("../utils/emailService");
 
 /* =========================================================
    HELPERS
